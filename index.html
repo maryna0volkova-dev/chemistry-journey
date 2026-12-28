@@ -98,7 +98,10 @@ render();if(!storageOK)qs("#save-status").textContent="Сохранение не
     cached={fingerprint:stable,data};write(':snapshot',cached);return data;
   }
   function filename(data){return 'Learning-Journey_'+subject+'_'+lesson+'_'+data.submissionId+'.json'}
-  function download(data){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename(data);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),2000)}
+  function download(data){const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/octet-stream'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=filename(data);document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),60000)}
+  function shareable(data){try{const file=new File([JSON.stringify(data,null,2)],filename(data),{type:'application/json'});return navigator.share&&navigator.canShare&&navigator.canShare({files:[file]})?file:null}catch{return null}}
+  function mobile(){return /iPhone|iPad|iPod|Android/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)}
+
   function mount(){
     const host=document.getElementById('main');if(!host||document.getElementById('lj-email'))return;
     const section=document.createElement('section');section.id='lj-email';section.style.cssText='border:1px solid #b9d7c7;background:#f1f8f3;padding:18px;border-radius:14px;margin:20px 0';
@@ -106,7 +109,10 @@ render();if(!storageOK)qs("#save-status").textContent="Сохранение не
     const oldStatus=host.querySelector('#export-msg'),anchor=oldStatus?.previousElementSibling;for(const el of [oldStatus,anchor,anchor?.previousElementSibling,anchor?.previousElementSibling?.previousElementSibling])if(el)el.style.display='none';host.insertBefore(section,anchor||null);
     ['difficulty','hardest','unclear'].forEach(k=>{const el=document.getElementById('lj-'+k);el.value=feedback[k]||'';el.addEventListener('input',()=>{feedback={...feedback,[k]:el.value};write(':feedback',feedback)})});
     const status=document.getElementById('lj-status');const msg=t=>{status.textContent=t};
-    document.getElementById('lj-download').onclick=()=>{try{const data=makeReport();download(data);msg('Файл подготовлен: '+filename(data)+'. Прикрепи его к письму. Повторное скачивание неизменённых ответов сохраняет тот же ID.')}catch{msg('Не удалось подготовить файл. Ответы не удалены; попробуй ещё раз.')}};
+    const button=document.getElementById('lj-download');
+    const fallback=document.createElement('button');fallback.type='button';fallback.className='ghost';fallback.textContent='Сохранить JSON другим способом';fallback.hidden=true;button.after(fallback);
+    fallback.onclick=()=>{try{const data=makeReport();download(data);msg('Если открылся текст отчёта, нажми «Поделиться» → «Сохранить в Файлы». Если файл скачался, прикрепи его к письму.')}catch{msg('Не удалось сохранить. Ответы остаются на устройстве.')}};
+    button.onclick=async()=>{try{const data=makeReport(),file=mobile()?shareable(data):null;if(file){fallback.hidden=false;msg('Выбери «Сохранить в Файлы» или отправь файл вручную.');try{await navigator.share({files:[file]});msg('Меню передачи закрыто. Убедись, что файл сохранён или прикреплён к письму.')}catch{msg('Если файл не сохранён, повтори попытку или выбери другой способ.')}}else{fallback.onclick();if(mobile())fallback.hidden=false}}catch{msg('Не удалось подготовить файл. Ответы не удалены; попробуй ещё раз.')}};
 
   }
   const prev=render;render=function(){prev();if(state.step===6)mount()};if(state.step===6)mount();
